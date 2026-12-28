@@ -1,7 +1,7 @@
 # WasteWise
 
 A Python web app that looks at a photo of a waste item, says which bin it goes in
-and shows how to prepare it. It uses a neural network fine-tuned on 2,527 photos.
+and shows how to prepare it. It uses a neural network fine-tuned on 1,778 photos.
 
 ![WasteWise recognising a plastic bottle, with a heatmap over the photo](docs/screenshot.jpg)
 
