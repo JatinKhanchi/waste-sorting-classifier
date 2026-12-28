@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+.env
+.DS_Store
+.idea/
+.vscode/
+# photos: see README, Train it yourself
+data/trashnet/
+models/efficientnet_b0.pt

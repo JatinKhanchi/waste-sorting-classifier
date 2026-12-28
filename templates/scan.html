@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}{% if result %}{{ result.label|capitalize if result.sure else "Not sure" }}: {% endif %}WasteWise{% endblock %}
+{% block body %}{{ ("m-" ~ result.label if result.sure else "unsure") if result else "home" }}{% endblock %}
+
+{% macro uploader(text) %}
+<form class="uploader" method="post" action="/" enctype="multipart/form-data">
+  <label class="bin">
+    <img class="falling" alt="" hidden>
+    <svg viewBox="0 0 360 330" aria-hidden="true">
+      <g class="lid"><path d="M52 74h256l-10-26H62z"/><path d="M148 48v-12q0-10 10-10h44q10 0 10 10v12" class="handle"/></g>
+      <path class="tub" d="M66 88h228l-20 208q-2 20-22 20H108q-20 0-22-20z"/>
+    </svg>
+    <span class="bin-text"><b>{{ text }}</b><span>Click to choose, or drop it here</span></span>
+    <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required>
+  </label>
+  <button class="send">Scan photo</button>
+</form>
+{% endmacro %}
+
+{% block main %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+{% if not result %}
+<section class="hero">
+  <div>
+    <h1>Which bin does it go in?</h1>
+    <p>Drop in a photo of one item made of cardboard, glass, metal, paper or plastic, or a wrapper. WasteWise tells you where it goes and how to prepare it.</p>
+    <p class="private">Your photo isn't saved.</p>
+  </div>
+  {{ uploader("Drop a photo in the bin") }}
+</section>
+<section class="samples">
+  <h2>No photo handy? Try one of these</h2>
+  <div class="strip">{% for name in classes %}
+    <a class="m-{{ name }}" href="{{ url_for('sample', name=name) }}"><img src="{{ url_for('static', filename='samples/' ~ name ~ '.jpg') }}" alt="Sample {{ name }} item" width="512" height="384"><span>{{ name|capitalize }}</span></a>{% endfor %}
+  </div>
+</section>
+
+<section class="how">
+  <h2>What happens to your photo</h2>
+  <ol>
+    <li><svg viewBox="0 0 80 80" aria-hidden="true"><rect x="8" y="20" width="64" height="46" rx="8"/><path d="M28 20l5-9h14l5 9"/><circle cx="40" cy="43" r="13"/></svg>
+      <h3>You drop it in</h3><p>It's shrunk to 224 × 224 pixels, which is the size the model learned on.</p></li>
+    <li><svg viewBox="0 0 80 80" aria-hidden="true"><path d="M16 20L40 12M16 20l24 20M16 40l24-28M16 40h24M16 40l24 28M16 60l24-20M16 60l24 8M40 12l24 28M40 40h24M40 68l24-28"/><g class="dots"><circle cx="16" cy="20" r="6"/><circle cx="16" cy="40" r="6"/><circle cx="16" cy="60" r="6"/><circle cx="40" cy="12" r="6"/><circle cx="40" cy="40" r="6"/><circle cx="40" cy="68" r="6"/><circle cx="64" cy="40" r="7"/></g></svg>
+      <h3>A neural network scores it</h3><p>It gives each of the six materials a percentage. It learned from {{ "{:,}".format(m.images.train) }} photos.</p></li>
+    <li><svg viewBox="0 0 80 80" aria-hidden="true"><path d="M14 24h52M20 24l5 44h30l5-44M32 24v-9h16v9"/><path d="M30 47l8 8 14-16"/></svg>
+      <h3>You get a bin, or “not sure”</h3><p>Below {{ (threshold * 100)|round|int }}% it won't guess. It asks for a better photo instead.</p></li>
+  </ol>
+</section>
+
+<section class="guide">
+  <h2>Six materials, and how to prep them</h2>
+  <div class="cards">{% for name, info in materials.items() %}
+    <article class="m-{{ name }}">
+      <h3>{{ name|capitalize if info.recyclable else "Not recyclable" }}</h3>
+      <p>{{ info.examples }}</p>
+      <ul>{% for tip in info.tips %}<li>{{ tip }}</li>{% endfor %}</ul>
+    </article>{% endfor %}
+  </div>
+</section>
+
+<section class="streams">
+  <h2>Everything else has a bin too</h2>
+  <p>India's 2026 waste rules ask homes to keep four kinds of waste apart.</p>
+  <ul>{% for name, examples, advice in streams %}
+    <li {{ 'class=ours' if name == "Dry waste" }}><h3>{{ name }}</h3><p>{{ examples }}</p><p class="advice">{{ advice }}</p></li>{% endfor %}
+  </ul>
+</section>
+
+{% set best = m.models[m.chosen_on_validation].test.accuracy %}
+<section class="proof">
+  <p class="big">{{ "%.1f"|format(best * 100) }}%</p>
+  <div><h2>right on {{ m.images.test }} photos it had never seen</h2>
+    <p>It still mixes things up, and it only knows these six materials. See every mistake it made.</p>
+    <a class="again" href="/results">See the test results</a></div>
+</section>
+
+{% else %}
+{% set info = materials[result.label] %}
+{% set runner_up = result.guesses[1][0] %}
+<section class="result">
+  <figure class="photo">
+    <input type="radio" name="view" id="view-photo" checked><input type="radio" name="view" id="view-heat">
+    <img class="plain" src="{{ result.photo }}" alt="Your photo">
+    <img class="heat" src="{{ result.heatmap }}" alt="Your photo with the areas the AI relied on glowing yellow and red">
+    <figcaption><label for="view-photo">Photo</label><label for="view-heat">What the AI looked at</label></figcaption>
+    <p class="legend">Red and yellow areas affected the answer most.</p>
+  </figure>
+  <div class="answer">
+    {% if result.sure %}
+    <h1>{{ result.label|capitalize if info.recyclable else "Not recyclable" }}</h1>
+    <p class="goes">Goes in <b>{{ info.bin }}</b></p>
+    <ol class="tips">{% for tip in info.tips %}<li>{{ tip }}</li>{% endfor %}</ol>
+    {% else %}
+    <h1>Not sure</h1>
+    <p class="goes">It could be <b>{{ result.label }}</b> or <b>{{ runner_up }}</b>, but WasteWise isn't sure enough to say.</p>
+    <ol class="tips"><li>Photograph one item at a time.</li><li>Use a plain background and good light.</li><li>Move closer so the item fills the photo.</li></ol>
+    {% endif %}
+    <a class="again" href="/">Scan another</a>
+  </div>
+</section>
+<section class="guesses">
+  <h2>How sure is it?</h2>
+  <p>It only gives an answer when it's at least {{ (threshold * 100)|round|int }}% confident.</p>
+  <dl>{% for name, p in result.guesses %}
+    <div class="m-{{ name }}"><dt>{{ name|capitalize }}</dt><dd><i style="width: {{ '%.1f'|format(p * 100) }}%"></i></dd><dd>{{ "under 1" if p < 0.01 else (p * 100)|round|int }}%</dd></div>{% endfor %}
+  </dl>
+</section>
+{% endif %}
+<script src="{{ url_for('static', filename='upload.js') }}"></script>
+{% endblock %}

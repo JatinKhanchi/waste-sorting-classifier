@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}WasteWise: which bin does it go in?{% endblock %}</title>
+  <link rel="icon" href="{{ url_for('static', filename='logo.svg') }}">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="{% block body %}{% endblock %}">
+<header>
+  <a class="brand" href="/"><img src="{{ url_for('static', filename='logo.svg') }}" alt="" width="36" height="36">WasteWise</a>
+  <nav><a href="/" {{ 'aria-current=page' if request.path != '/results' }}>Scan</a>
+    <a href="/results" {{ 'aria-current=page' if request.path == '/results' }}>How accurate is it?</a></nav>
+</header>
+<main>{% block main %}{% endblock %}</main>
+<footer>
+  <div><b>Got something to throw away?</b><a class="again" href="/">Scan a photo</a></div>
+  <p>WasteWise gives general advice. City rules differ, so check with your local collector.</p>
+</footer>
+</body>
+</html>

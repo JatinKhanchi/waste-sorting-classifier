@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}How accurate is WasteWise?{% endblock %}
+{% block body %}report{% endblock %}
+{% macro pct(x) %}{{ "%.1f"|format(x * 100) }}%{% endmacro %}
+{% set best = m.models[m.chosen_on_validation].test %}
+{% set right = namespace(n=0) %}{% for row in m.confusion %}{% set right.n = right.n + row[loop.index0] %}{% endfor %}
+{% block main %}
+{% set names = {"majority class": "Always guess paper", "colour histogram + logistic regression": "Colours only", "mobilenet_v3_large": "MobileNetV3", "efficientnet_b0": "EfficientNet-B0"} %}
+<section class="headline">
+  <h1>{{ right.n }} of {{ m.images.test }} right</h1>
+  <p>That's {{ pct(best.accuracy) }} on photos the model never saw in training. With a different set of photos like these, it would probably land between {{ pct(m.test_accuracy_95_interval[0]) }} and {{ pct(m.test_accuracy_95_interval[1]) }}.</p>
+</section>
+<section>
+  <h2>Better than simple guessing?</h2>
+  <p>Accuracy on the same {{ m.images.test }} test photos.</p>
+  <dl class="bars">{% for name, s in m.models.items()|sort(attribute="1.test.accuracy") %}
+    <div {{ "class=chosen" if name == m.chosen_on_validation }}><dt>{{ names.get(name, name) }}</dt><dd><i style="width: {{ s.test.accuracy * 100 }}%"></i></dd><dd>{{ pct(s.test.accuracy) }}</dd></div>{% endfor %}
+  </dl>
+  <p class="small">WasteWise uses {{ names[m.chosen_on_validation] }}, because it did best on a separate set of validation photos. Choosing by this chart instead would make the final score look better than it is.</p>
+</section>
+<section>
+  <h2>What it mixes up</h2>
+  <p>Each row is what the item really was. The outlined squares are correct answers.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Really was</th>{% for c in classes %}<th>{{ c|capitalize }}</th>{% endfor %}<th>Found</th></tr></thead>
+    <tbody>{% for row in m.confusion %}{% set i = loop.index0 %}<tr><th>{{ classes[i]|capitalize }}</th>
+      {% for n in row %}<td class="{{ 'right' if loop.index0 == i else 'wrong' if n }}" style="--share: {{ '%.0f'|format(100 * n / row|sum) }}%">{{ n or "" }}</td>{% endfor %}
+      <td class="found">{{ (100 * row[i] / row|sum)|round|int }}%</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+<section class="two">
+  <div><h2>When it says “not sure”</h2>
+    <p>It answers only at {{ (m.confidence_threshold * 100)|round|int }}% confidence or more. On the test photos it answered {{ pct(m.test_share_answered) }} of the time, and {{ pct(m.test_accuracy_when_answered) }} of those answers were right.</p></div>
+  <div><h2>What it can't do</h2>
+    <ul><li>It knows six materials. Show it anything else, such as food, batteries or a landscape, and it often gives a confident wrong answer.</li>
+      <li>It learned from single items on plain backgrounds, so cluttered photos will do worse.</li>
+      <li>There were only {{ m.confusion[5]|sum }} test photos of non-recyclable waste, so that score is rough.</li>
+      <li>City rules differ. Check with your local collector.</li></ul></div>
+</section>
+<section>
+  <h2>The photos</h2>
+  <p>{{ "{:,}".format(m.images.train + m.images.val + m.images.test) }} photos from the public TrashNet dataset: {{ "{:,}".format(m.images.train) }} to learn from, {{ m.images.val }} to choose settings and {{ m.images.test }} for the final test. Photos taken one after another often look alike, so they were kept in the same group to avoid an unfairly easy test.</p>
+</section>
+{% endblock %}
